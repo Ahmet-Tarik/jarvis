@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "tokenFile": "/path/to/private/telegram-bot-token",
+  "dmPolicy": "allowlist",
+  "allowFrom": ["REPLACE_WITH_YOUR_TELEGRAM_USER_ID"],
+  "groupPolicy": "disabled",
+  "configWrites": false,
+  "dmHistoryLimit": 20
+}

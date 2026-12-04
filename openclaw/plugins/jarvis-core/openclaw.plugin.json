@@ -1,0 +1,89 @@
+{
+  "id": "jarvis-core",
+  "name": "JARVIS Core",
+  "description": "Verified memory, reminders, follow-ups, read-only mail, team status, job-search bridge and tool policy for the user's JARVIS.",
+  "activation": {
+    "onStartup": true
+  },
+  "contracts": {
+    "tools": [
+      "jarvis_remember",
+      "jarvis_pending",
+      "jarvis_reminders",
+      "jarvis_approval_test",
+      "jarvis_followups",
+      "jarvis_mail",
+      "jarvis_team_report",
+      "jarvis_presence",
+      "jarvis_mac",
+      "jarvis_jobs",
+      "jarvis_screen",
+      "jarvis_week"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "mail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer"
+          },
+          "user": {
+            "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "env",
+                      "file",
+                      "exec",
+                      "store"
+                    ]
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "provider",
+                  "id"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "configContracts": {
+    "secretInputs": {
+      "paths": [
+        {
+          "path": "mail.password",
+          "expected": "string"
+        }
+      ]
+    }
+  }
+}

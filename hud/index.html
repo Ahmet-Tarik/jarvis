@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS</title>
+<style>
+:root{
+  --bg:#0a0d12; --s1:#10151c; --s2:#151b24; --s3:#1c2430;
+  --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.12);
+  --tx:#e7edf3; --mut:#93a1b0; --dim:#5f6d7c;
+  --ac:#58c4f0; --ac-soft:rgba(88,196,240,.12); --ac-ink:#06202c;
+  --loc:#a99bff; --ok:#3fcf8e; --warn:#f2a93b; --bad:#f0607a;
+  --r:14px;
+  --ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
+  --disp:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{color:var(--tx);font:14.5px/1.55 var(--ui);-webkit-font-smoothing:antialiased;overflow:hidden;
+  background:radial-gradient(1200px 600px at 20% -10%,rgba(88,196,240,.07),transparent 60%),var(--bg)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:8px}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:5px;border:3px solid transparent;background-clip:content-box}
+
+.app{height:100%;display:grid;grid-template-rows:auto 1fr;max-width:1480px;margin:0 auto;padding:0 20px 18px}
+
+/* ---------- header ---------- */
+.top{display:flex;align-items:center;gap:14px;height:64px;min-width:0}
+.mark{width:34px;height:34px;flex:none}
+.mark svg{width:100%;height:100%;display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brand{min-width:0}
+.brand b{display:block;font:600 16px/1.1 var(--disp);letter-spacing:.14em}
+.brand span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);white-space:nowrap}
+.brand span i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.brand span.attention i{background:var(--warn)}.brand span.down i{background:var(--bad)}
+.seg{display:inline-flex;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{font-size:12.5px;font-weight:500;padding:5px 11px;border-radius:7px;color:var(--mut);transition:background .15s,color .15s}
+.seg button:hover{color:var(--tx)}
+.seg button[aria-pressed=true]{background:var(--s3);color:var(--tx);box-shadow:0 1px 0 rgba(255,255,255,.06) inset}
+.seg button[data-mode=claude][aria-pressed=true]{color:var(--ac)}
+.seg button[data-mode=local][aria-pressed=true]{color:var(--loc)}
+.who{display:flex;align-items:center;gap:8px;margin-left:18px;font-size:12px;color:var(--dim)}
+.right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--mut);border:1px solid var(--line);background:var(--s1);transition:.15s}
+.icon:hover{color:var(--tx);border-color:var(--line2)}
+.icon svg{width:17px;height:17px}
+.icon[aria-pressed=false]{opacity:.5}
+.icon.speaking{color:var(--ac);border-color:rgba(88,196,240,.4)}
+.clock{text-align:right;white-space:nowrap;line-height:1.15}
+.clock b{display:block;font:500 17px var(--disp);font-variant-numeric:tabular-nums}
+.clock span{font-size:11.5px;color:var(--dim)}
+.tabs{display:none}
+
+/* ---------- layout ---------- */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;min-height:0}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);min-width:0}
+
+/* ---------- chat ---------- */
+.chat{display:grid;grid-template-rows:1fr auto auto;min-height:0;overflow:hidden}
+.log{overflow-y:auto;padding:26px 28px 10px;display:flex;flex-direction:column;gap:18px}
+.empty{margin:auto;text-align:center;color:var(--mut);max-width:380px}
+.empty b{display:block;color:var(--tx);font:600 20px var(--disp);margin-bottom:6px}
+.msg{max-width:min(680px,82%);white-space:pre-wrap;overflow-wrap:anywhere;animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.msg.j{align-self:flex-start;display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px}
+.msg.j::before{content:"J";width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font:600 12px var(--disp);
+  color:var(--ac);background:var(--ac-soft);border:1px solid rgba(88,196,240,.25)}
+.msg.j.local::before{content:"Y";color:var(--loc);background:rgba(169,155,255,.12);border-color:rgba(169,155,255,.28)}
+.msg.j > span{font-size:15px;line-height:1.6;padding-top:1px}
+.msg.j small{grid-column:2}
+.msg.t{align-self:flex-end;background:var(--s3);border:1px solid var(--line2);padding:10px 14px;border-radius:14px 14px 4px 14px;font-size:15px}
+.msg.err > span{color:#ffb3c0}
+.msg small{display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--dim);margin-top:4px}
+.msg.t small{justify-content:flex-end}
+.msg small b{font-weight:500;font-size:10.5px;padding:0 6px;border-radius:5px;background:rgba(255,255,255,.06);color:var(--mut)}
+.caret::after{content:"";display:inline-block;width:7px;height:15px;margin-left:2px;vertical-align:-2px;background:var(--ac);animation:blink .8s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.typing{align-self:flex-start;display:flex;align-items:center;gap:12px;color:var(--mut);font-size:13px}
+.typing::before{content:"J";width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font:600 12px var(--disp);color:var(--ac);background:var(--ac-soft);border:1px solid rgba(88,196,240,.25)}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--ac);opacity:.35;animation:dot 1.2s ease-in-out infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.typing span{display:flex;gap:5px}
+@keyframes dot{40%{opacity:1;transform:translateY(-2px)}}
+
+.approvals:empty{display:none}
+.approvals{padding:0 20px 12px;display:grid;gap:10px}
+.appr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:rgba(242,169,59,.07);
+  border:1px solid rgba(242,169,59,.35);border-radius:12px;padding:12px 14px;animation:in .25s}
+.appr .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(242,169,59,.15);color:var(--warn);font-weight:700}
+.appr b{display:block;font-size:13px;color:var(--warn);font-weight:600}
+.appr p{margin:2px 0 0;font-size:13.5px;color:var(--tx);overflow-wrap:anywhere;max-height:84px;overflow:auto}
+.appr div.act{display:flex;gap:8px}
+.appr button{padding:7px 14px;border-radius:9px;font-size:13px;font-weight:600}
+.appr .yes{background:var(--ok);color:#052417}.appr .no{border:1px solid var(--line2);color:var(--mut)}
+.appr .no:hover{color:var(--tx)}
+
+.composer{padding:0 20px 18px}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.quick button{font-size:12.5px;padding:5px 11px;border-radius:8px;border:1px solid var(--line);color:var(--mut);background:var(--s2);transition:.15s}
+.quick button:hover{color:var(--tx);border-color:var(--line2)}
+.hint{font-size:12px;color:var(--ac);margin:0 0 8px}
+.hint:empty{display:none}
+.box{display:flex;align-items:flex-end;gap:6px;background:var(--s2);border:1px solid var(--line2);border-radius:14px;padding:6px;transition:border-color .15s,box-shadow .15s}
+.box:focus-within{border-color:rgba(88,196,240,.55);box-shadow:0 0 0 3px rgba(88,196,240,.12)}
+textarea{flex:1;resize:none;min-height:38px;max-height:160px;padding:9px 8px;border:0;background:transparent;color:var(--tx);font:15px/1.45 var(--ui);outline:none}
+textarea::placeholder{color:var(--dim)}
+.mic,.send{width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;transition:.15s}
+.mic{color:var(--mut)}.mic:hover{color:var(--tx);background:var(--s3)}
+.mic svg,.send svg{width:18px;height:18px}
+.mic.rec{color:var(--bad);background:rgba(240,96,122,.14);animation:rec 1.2s ease-in-out infinite}
+@keyframes rec{50%{box-shadow:0 0 0 6px rgba(240,96,122,0)}0%,100%{box-shadow:0 0 0 0 rgba(240,96,122,.45)}}
+.mic.work{opacity:.5}
+.send{background:var(--ac);color:var(--ac-ink)}
+.send:hover{filter:brightness(1.08)}
+.send:disabled{background:var(--s3);color:var(--dim);cursor:default;filter:none}
+
+/* ---------- side: one briefing panel, three clear tabs ---------- */
+.side{display:grid;grid-template-rows:auto 1fr auto;min-height:0;overflow:hidden}
+.stabs{margin:14px 14px 0;display:grid;grid-template-columns:repeat(3,1fr)}
+.stabs button{display:flex;align-items:center;justify-content:center;gap:6px}
+.stabs .n{font-size:11px;font-weight:600;color:var(--ac-ink);background:var(--ac);border-radius:999px;padding:0 6px;line-height:16px}
+.stabs .n:empty{display:none}
+.spane{overflow-y:auto;padding:16px 18px 8px;min-height:0}
+.spane[hidden]{display:none}
+.glance{display:grid;gap:10px;margin-bottom:18px}
+.gl{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:center;background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+.gl .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--ac-soft);color:var(--ac)}
+.gl .ic svg{width:17px;height:17px}
+.gl.ok .ic{background:rgba(63,207,142,.12);color:var(--ok)}
+.gl.attention .ic{background:rgba(242,169,59,.13);color:var(--warn)}
+.gl.down .ic{background:rgba(240,96,122,.13);color:var(--bad)}
+.gl b{display:block;font-size:14px;font-weight:600}
+.gl p{margin:1px 0 0;font-size:12.5px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sec{margin-bottom:18px}
+.sec[hidden]{display:none}
+.sec h3{margin:0 0 8px;display:flex;align-items:center;gap:8px;font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#8fd8f6}
+.sec h3::before{content:"";width:3px;height:11px;border-radius:2px;background:var(--ac);box-shadow:0 0 8px var(--ac)}
+.sec h3 .n{font:600 11px var(--ui);letter-spacing:0;color:var(--mut);background:var(--s3);border-radius:6px;padding:0 7px}
+ol{margin:0;padding:0;list-style:none;counter-reset:d}
+ol li{counter-increment:d;display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px}
+ol li::before{content:counter(d);width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--warn);background:rgba(242,169,59,.12)}
+ul{list-style:none;margin:0;padding:0}
+li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere;font-size:13.5px;line-height:1.45}
+li:first-child{border-top:0;padding-top:2px}
+li time{font-size:12px;color:var(--ac);margin-right:8px;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.none{color:var(--dim);font-size:13px}
+.calm{margin:24px 0;text-align:center;color:var(--mut)}
+.calm b{display:block;color:var(--tx);font:600 15px var(--disp);margin-bottom:4px}
+.team{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px}
+.team i{width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--ok);box-shadow:0 0 8px currentColor;color:var(--ok)}
+.team i.attention{background:var(--warn);color:var(--warn)}.team i.down{background:var(--bad);color:var(--bad)}
+.team strong{font-weight:600}
+.team p{margin:1px 0 0;color:var(--mut);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{margin:0 0 8px;font-size:12px;color:var(--dim)}
+.mail li{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:10px;align-items:baseline}
+.mail .dot{width:6px;height:6px;border-radius:50%;align-self:center}
+.mail .unread .dot{background:var(--ac);box-shadow:0 0 6px var(--ac)}
+.mail b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail .unread b{font-weight:650}
+.mail p{margin:0;color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail time{margin:0;color:var(--dim);font-size:11.5px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stats div{background:var(--s2);border-radius:10px;padding:9px 12px;min-width:0}
+.stats b{display:block;font:600 16px/1.25 var(--disp);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 12px rgba(88,196,240,.28)}
+.stats span{font-size:12px;color:var(--mut)}
+.bar{display:grid;grid-template-columns:minmax(0,120px) 1fr 62px;gap:10px;align-items:center;padding:3px 0;font-size:13px}
+.bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut)}
+.bar u{display:block;height:5px;border-radius:3px;background:var(--s3);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--ac);box-shadow:0 0 8px rgba(88,196,240,.55);transition:width .7s ease-out}
+.bar em{font-style:normal;font-size:12px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+.tag{font-size:11px;color:var(--warn);background:rgba(242,169,59,.12);border-radius:5px;padding:1px 6px;margin-left:6px}
+.foot{text-align:center;color:var(--dim);font-size:11px;padding:8px 12px 12px;border-top:1px solid var(--line)}
+
+/* ---------- film layer: HUD touches, kept quiet so text stays readable ---------- */
+:root{--mono:ui-monospace,"SF Mono",Menlo,monospace}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:linear-gradient(rgba(88,196,240,.035) 1px,transparent 1px) 0 0/100% 32px,linear-gradient(90deg,rgba(88,196,240,.035) 1px,transparent 1px) 0 0/32px 100%;
+  -webkit-mask-image:radial-gradient(ellipse 70% 60% at 50% 0%,#000,transparent 75%);mask-image:radial-gradient(ellipse 70% 60% at 50% 0%,#000,transparent 75%)}
+.app{position:relative;z-index:1}
+.top{border-bottom:1px solid var(--line);margin-bottom:16px;position:relative}
+.top::after{content:"";position:absolute;left:0;bottom:-1px;width:240px;height:1px;background:linear-gradient(90deg,var(--ac),transparent);box-shadow:0 0 8px var(--ac)}
+.mark{width:40px;height:40px;filter:drop-shadow(0 0 6px rgba(88,196,240,.55))}
+.mark g,.mark .core{transform-box:fill-box;transform-origin:center}
+.mark .r1{animation:spin 18s linear infinite}.mark .r2{animation:spin 11s linear infinite reverse}
+.mark .core{animation:breathe 3.2s ease-in-out infinite}
+.mark.busy .r1{animation-duration:2.4s}.mark.busy .r2{animation-duration:1.4s}.mark.busy .core{animation-duration:.9s}
+@keyframes breathe{50%{opacity:.7;transform:scale(.86)}}
+.brand b{color:var(--ac);text-shadow:0 0 14px rgba(88,196,240,.45);letter-spacing:.32em}
+.clock b{font:400 18px var(--mono);letter-spacing:.04em}
+.clock span{font-family:var(--mono);letter-spacing:.06em}
+.panel{position:relative;background:linear-gradient(180deg,rgba(21,27,36,.94),rgba(15,20,27,.94))}
+.panel::before{content:"";position:absolute;left:22px;right:22px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(88,196,240,.6),transparent);pointer-events:none}
+.msg.j::before,.typing::before{content:"";border-radius:50%;border:1.5px solid rgba(88,196,240,.7);
+  background:radial-gradient(circle,#effcff 0 2px,#58c4f0 3.2px,rgba(88,196,240,.15) 6px,transparent 7px);box-shadow:0 0 10px rgba(88,196,240,.45)}
+.msg.j.local::before{border-color:rgba(169,155,255,.75);background:radial-gradient(circle,#f4f1ff 0 2px,#a99bff 3.2px,rgba(169,155,255,.15) 6px,transparent 7px);box-shadow:0 0 10px rgba(169,155,255,.45)}
+.box:focus-within{box-shadow:0 0 0 3px rgba(88,196,240,.12),0 0 24px rgba(88,196,240,.14)}
+.send{box-shadow:0 0 16px rgba(88,196,240,.4)}
+.send:disabled{box-shadow:none}
+.boot{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:var(--bg);pointer-events:none;animation:bootout .45s ease 1s forwards}
+.boot svg{width:96px;height:96px;display:block;margin:auto}
+.boot circle{fill:none;stroke:var(--ac);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:300;stroke-dashoffset:300;animation:draw .8s ease forwards}
+.boot circle:nth-child(2){animation-delay:.1s;opacity:.6}.boot circle:nth-child(3){animation-delay:.2s}
+.boot p{margin:16px 0 0;font:500 11px var(--mono);letter-spacing:.38em;color:var(--ac);text-align:center;opacity:0;animation:fadein .35s ease .3s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes fadein{to{opacity:1}}@keyframes bootout{to{opacity:0;visibility:hidden}}
+
+/* ---------- narrow (menu bar popover) ---------- */
+@media (max-width:900px){
+  .app{padding:0 12px 12px}
+  .top{height:56px;gap:10px;margin-bottom:12px}
+  .who,.clock,.brand span{display:none}
+  .tabs{display:inline-flex}
+  .main{grid-template-columns:minmax(0,1fr)}
+  body[data-tab=chat] .side{display:none}
+  body[data-tab=brief] .chat{display:none}
+  .log{padding:18px 16px 8px}
+  .composer{padding:0 12px 12px}
+  .approvals{padding:0 12px 10px}
+  .appr{grid-template-columns:minmax(0,1fr)}.appr .ic{display:none}
+  .msg{max-width:92%}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
+</style>
+</head>
+<body data-tab="chat">
+<div class="boot" aria-hidden="true"><div><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="32"/><circle cx="50" cy="50" r="18"/></svg><p>SİSTEMLER ÇEVRİMİÇİ</p></div></div>
+<div class="app">
+  <header class="top">
+    <div class="mark" id="core" aria-hidden="true">
+      <svg viewBox="0 0 40 40"><defs><radialGradient id="cg"><stop offset="0" stop-color="#f0fcff"/><stop offset=".45" stop-color="#58c4f0"/><stop offset="1" stop-color="#58c4f0" stop-opacity="0"/></radialGradient></defs>
+        <g class="r1"><circle cx="20" cy="20" r="18" fill="none" stroke="#58c4f0" stroke-width="1.2" stroke-dasharray="30 8 4 8" stroke-linecap="round" opacity=".9"/></g>
+        <g class="r2"><circle cx="20" cy="20" r="13.5" fill="none" stroke="rgba(88,196,240,.55)" stroke-width="2.4" stroke-dasharray="6 3.07"/></g>
+        <circle class="core" cx="20" cy="20" r="8" fill="url(#cg)"/></svg>
+    </div>
+    <div class="brand"><b>JARVIS</b><span id="sub"><i></i><em id="sub-t" style="font-style:normal">bağlanıyor…</em></span></div>
+    <div class="who"><span>Cevaplayan</span>
+      <div class="seg" role="group" aria-label="Kim cevap versin">
+        <button data-mode="auto" aria-pressed="true" title="Her mesajı JARVIS uygun beyne yönlendirir">Otomatik</button><button data-mode="claude" aria-pressed="false" title="Her mesaja Claude cevap verir">Claude</button><button data-mode="local" aria-pressed="false" title="Her mesaja bu Mac'teki yerel model cevap verir">Yerel</button>
+      </div></div>
+    <nav class="tabs seg" aria-label="Görünüm">
+      <button data-tab="chat" aria-pressed="true">Sohbet</button><button data-tab="brief" aria-pressed="false">Brifing</button>
+    </nav>
+    <div class="right">
+      <button class="icon" id="voice" aria-pressed="true" title="Sesli cevap" aria-label="Sesli cevap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+      <div class="clock"><b id="clk">--:--</b><span id="date"></span></div>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="panel chat" aria-label="JARVIS ile sohbet">
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="approvals" id="approvals"></div>
+      <div class="composer">
+        <div class="quick" id="quick">
+          <button>Bugün ne var?</button><button>Önemli mailim var mı?</button><button>Ekipler nasıl?</button><button>Elinde ne var?</button>
+        </div>
+        <p class="hint" id="hint"></p>
+        <div class="box">
+          <button class="mic" id="mic" aria-label="Konuşarak yaz" title="Bas, konuş, tekrar bas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+          <textarea id="in" rows="1" placeholder="JARVIS'e yazın…" aria-label="Mesaj"></textarea>
+          <button class="send" id="send" aria-label="Gönder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel side" id="side" aria-label="Brifing">
+      <div class="stabs seg" id="stabs">
+        <button data-s="ozet" aria-pressed="true">Özet</button><button data-s="mail" aria-pressed="false">Mail <span class="n" id="mail-n"></span></button><button data-s="gun" aria-pressed="false">Gün</button>
+      </div>
+      <div class="spane" data-s="ozet">
+        <div class="glance" id="glance"></div>
+        <section class="sec" id="sec-dec"><h3>Sizden bekleyenler <span class="n" id="dec-n"></span></h3><ol id="dec"></ol></section>
+        <section class="sec" id="sec-agenda"><h3>Sıradaki</h3><ul id="agenda"></ul></section>
+        <section class="sec" id="sec-follow"><h3>Takipteki sözleriniz</h3><ul id="follow"></ul></section>
+        <section class="sec" id="sec-teams"><h3>Ekipler</h3><ul id="teams"></ul></section>
+        <div class="calm" id="calm" hidden><b>Sakin bir gün, efendim.</b>Bekleyen ya da planlı bir şey yok.</div>
+      </div>
+      <div class="spane mail" data-s="mail" hidden><p class="meta" id="mail-at"></p><ul id="mail"></ul></div>
+      <div class="spane" data-s="gun" hidden>
+        <section class="sec"><h3>Bilgisayar başında</h3>
+          <div class="stats">
+            <div><b id="s-total">—</b><span>bugün toplam</span></div>
+            <div><b id="s-streak">—</b><span>aralıksız</span></div>
+            <div><b id="s-app">—</b><span>şu an açık</span></div>
+            <div><b id="s-spoke">—</b><span>kendiliğimden yazdım</span></div>
+          </div><div id="bars"></div></section>
+        <section class="sec"><h3>Üzerimdeki işler</h3><ul id="tasks"></ul></section>
+        <section class="sec"><h3>Son yaptıklarım</h3><ul id="calls"></ul></section>
+      </div>
+      <div class="foot" id="foot"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var bridge=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.jarvis;
+  var post=function(m){ if(bridge) bridge.postMessage(m); };
+  var history=[], calls=0;   // the conversation lives in one shared log (Telegram + this app), not in this page
+  var calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function el(tag,cls,text){ var n=document.createElement(tag); if(cls) n.className=cls; if(text!=null) n.textContent=text; return n; }
+  function hhmm(d){ return d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}); }
+  function dur(m){ return m<60 ? m+' dk' : Math.floor(m/60)+' sa '+(m%60)+' dk'; }
+  var BRAIN={claude:'Claude',local:'Yerel beyin',kod:'Hazır komut'};
+
+  // ---- chat ----
+  var log=$('log'), input=$('in'), send=$('send'), busy=false, typing=null, typer=null;
+  function bubble(m){
+    var b=el('div','msg '+(m.who==='t'?'t':'j')+(m.err?' err':'')+(m.who==='j'&&m.brain==='local'?' local':''));
+    var body=el('span',null,m.text); b.appendChild(body);
+    var meta=el('small',null,(m.at||'')+(m.who==='j'&&BRAIN[m.brain]?'  ·  '+BRAIN[m.brain]:''));
+    if(m.channel==='telegram') meta.appendChild(el('b',null,'Telegram'));
+    b.appendChild(meta);
+    b._body=body; return b;
+  }
+  function paint(animateLast){
+    if(typer){ clearInterval(typer); typer=null; }
+    log.textContent='';
+    if(!history.length){
+      var e=el('div','empty'); e.appendChild(el('b',null,'Buradayım, efendim.'));
+      e.appendChild(document.createTextNode('Hatırlatma kurmak, maillere bakmak, bir fikri tartışmak ya da ekranda bir işi bana bırakmak için yazmanız yeterli.'));
+      log.appendChild(e);
+    }
+    var last=null;
+    history.forEach(function(m){ last=bubble(m); log.appendChild(last); });
+    if(typing) log.appendChild(typing);
+    log.scrollTop=log.scrollHeight;
+    // new JARVIS replies are typed out, the way he would say them
+    if(animateLast&&last&&!calm){
+      var full=history[history.length-1].text, i=0, step=Math.max(1,Math.round(full.length/90));
+      last._body.textContent=''; last._body.className='caret';
+      typer=setInterval(function(){
+        i+=step; last._body.textContent=full.slice(0,i); log.scrollTop=log.scrollHeight;
+        if(i>=full.length){ clearInterval(typer); typer=null; last._body.className=''; }
+      },16);
+    }
+  }
+  function push(m,animate){
+    history.push(m); if(history.length>80) history=history.slice(-80);
+    paint(animate);
+  }
+  function setBusy(on){
+    busy=on; send.disabled=on; $('core').classList.toggle('busy',on);
+    if(on){
+      typing=el('div','typing'); var dots=el('span'); for(var i=0;i<3;i++) dots.appendChild(el('i')); typing.appendChild(dots); typing.appendChild(document.createTextNode('Düşünüyorum'));
+    } else typing=null;
+    paint(false);
+  }
+  function submit(text){
+    text=(text||'').trim(); if(!text||busy) return;
+    push({who:'t',text:text,at:hhmm(new Date()),channel:'app'},false);
+    input.value=''; input.style.height='auto';
+    setBusy(true);
+    if(bridge) post({type:'send',text:text});
+    else setTimeout(function(){ window.jarvisReply('Bu sayfa JARVIS uygulamasının içinde açılınca mesaj gönderebilir.',false); },600);
+  }
+  window.jarvisReply=function(text,ok,brain){
+    brain=brain||'claude';
+    busy=false; send.disabled=false; $('core').classList.remove('busy'); typing=null;
+    push({who:'j',text:text||'Cevap alamadım.',at:hhmm(new Date()),err:ok===false,brain:brain,channel:'app'},true);
+    if(ok!==false&&voiceOn){ var v=$('voice'); v.classList.add('speaking'); setTimeout(function(){ v.classList.remove('speaking'); },Math.min(20000,1500+(text||'').length*55)); }
+  };
+  // ---- one conversation everywhere ----
+  function sig(list){ var l=list[list.length-1]; return list.length+'|'+(l?l.who+l.text:''); }
+  window.jarvisSync=function(){ if(bridge){ post({type:'call',id:'h'+(++calls),name:'history'}); post({type:'call',id:'m'+(++calls),name:'mode'}); } };
+  // ---- who answers: Otomatik / Claude / Yerel (same setting as Telegram's "claude ile konuş", "otomatik") ----
+  var segs=document.querySelectorAll('.who .seg button');
+  function showMode(m){ for(var i=0;i<segs.length;i++) segs[i].setAttribute('aria-pressed',segs[i].getAttribute('data-mode')===m?'true':'false'); }
+  for(var i=0;i<segs.length;i++) segs[i].addEventListener('click',function(){
+    var m=this.getAttribute('data-mode'); showMode(m);
+    if(bridge) post({type:'call',id:'m'+(++calls),name:'mode_'+m});
+  });
+  window.jarvisResult=function(id,obj){
+    if(obj&&obj.mode){ showMode(obj.mode); return; }
+    if(!obj||!obj.items||busy||typer) return;          // never repaint under a running answer
+    var items=obj.items.map(function(r){ return {who:r.who,text:r.text,brain:r.brain,channel:r.channel,at:hhmm(new Date(r.ts*1000))}; });
+    if(sig(items)===sig(history)) return;
+    var grew=items.length>history.length&&history.length>0&&items[items.length-1].who==='j';
+    history=items; paint(grew);
+  };
+
+  // ---- push to talk ----
+  var mic=$('mic'), hint=$('hint'), recording=false;
+  mic.addEventListener('click',function(){
+    if(busy||mic.classList.contains('work')) return;
+    if(!bridge){ hint.textContent='Mikrofon yalnızca JARVIS uygulamasının içinde çalışır.'; return; }
+    if(!recording){ post({type:'mic',on:true}); }
+    else { recording=false; mic.className='mic work'; hint.textContent='Yazıya çeviriyorum…'; post({type:'mic',on:false}); }
+  });
+  window.jarvisMic=function(ok,err){
+    if(ok){ recording=true; mic.className='mic rec'; hint.textContent='Dinliyorum. Bitince mikrofona tekrar basın.'; }
+    else { recording=false; mic.className='mic'; hint.textContent=err||'Mikrofon açılamadı.'; }
+  };
+  window.jarvisHeard=function(text){
+    mic.className='mic'; recording=false;
+    if(text&&text.trim()){ hint.textContent=''; submit(text); }
+    else hint.textContent='Bir şey duyamadım, tekrar dener misiniz?';
+  };
+
+  send.addEventListener('click',function(){ submit(input.value); });
+  input.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); submit(input.value); } });
+  input.addEventListener('input',function(){ input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,160)+'px'; });
+  $('quick').addEventListener('click',function(e){ if(e.target.tagName==='BUTTON') submit(e.target.textContent); });
+
+  // ---- tabs: narrow layout (Sohbet / Brifing) and the briefing panel (Özet / Mail / Gün) ----
+  function pressOnly(group,btn){ Array.prototype.forEach.call(group.children,function(b){ b.setAttribute('aria-pressed',b===btn?'true':'false'); }); }
+  document.querySelector('.tabs').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    document.body.setAttribute('data-tab',b.getAttribute('data-tab')); pressOnly(this,b);
+  });
+  $('stabs').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return; pressOnly(this,b);
+    var s=b.getAttribute('data-s');
+    Array.prototype.forEach.call(document.querySelectorAll('.spane'),function(p){ p.hidden=p.getAttribute('data-s')!==s; });
+  });
+
+  // ---- briefing ----
+  var ICON={
+    ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+    attention:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>',
+    time:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>'
+  };
+  ICON.down=ICON.attention;
+  function glance(cls,icon,title,text){
+    var g=el('div','gl '+cls), ic=el('span','ic'); ic.innerHTML=icon; g.appendChild(ic);
+    var d=el('div'); d.appendChild(el('b',null,title)); if(text){ var p=el('p',null,text); p.title=text; d.appendChild(p); } g.appendChild(d); return g;
+  }
+  function list(id,rows,empty,make){
+    var ul=$(id); ul.textContent='';
+    if(!rows||!rows.length){ if(empty) ul.appendChild(el('li','none',empty)); return; }
+    rows.forEach(function(r){ ul.appendChild(make(r)); });
+  }
+  function timed(r){ var li=el('li'); li.appendChild(el('time',null,r[0])); li.appendChild(document.createTextNode(r[1])); return li; }
+  window.jarvisState=function(s){
+    if(!s) return;
+    var health=s.health||'ok';
+    $('sub').className=health;
+    $('sub-t').textContent=({ok:'Her şey yolunda',attention:'Dikkat isteyen var',down:'Bir ekip durdu'}[health]||'Çevrimiçi')+(s.here?' · başındasınız':' · uzaktasınız');
+    $('date').textContent=s.date;
+    var p=s.presence||{}, m=s.mail||{items:[]}, teams=s.teams||[];
+    var unread=(m.items||[]).filter(function(x){return x.unread;});
+
+    // Özet: three plain sentences first, then only the lists that have something in them
+    var gl=$('glance'); gl.textContent='';
+    var bad=teams.filter(function(t){return t.health&&t.health!=='ok';});
+    if(bad.length) gl.appendChild(glance(bad[0].health,ICON[bad[0].health]||ICON.attention,bad[0].label+(bad[0].health==='down'?' durdu':' dikkat istiyor'),bad[0].note));
+    else gl.appendChild(glance('ok',ICON.ok,'Her şey yolunda','Ekipler sorunsuz çalışıyor.'));
+    if(unread.length) gl.appendChild(glance('',ICON.mail,unread.length+' okunmamış mail',unread.slice(0,2).map(function(x){return x.from;}).join(', ')+(unread.length>2?' ve diğerleri':'')));
+    gl.appendChild(glance('',ICON.time,'Bugün '+dur(p.active||0)+' bilgisayar başında',(p.streak?p.streak+' dakikadır aralıksız':'')+(p.app?(p.streak?' · ':'')+'şu an '+p.app:'')));
+
+    var dec=s.decisions||[], agenda=(s.reminders||[]).concat(s.upcoming||[]), follow=s.followups||[];
+    $('dec-n').textContent=dec.length||''; $('sec-dec').hidden=!dec.length;
+    list('dec',dec,null,function(x){ return el('li',null,x); });
+    $('sec-agenda').hidden=!agenda.length; list('agenda',agenda,null,timed);
+    $('sec-follow').hidden=!follow.length; list('follow',follow,null,timed);
+    $('sec-teams').hidden=!teams.length;
+    list('teams',teams,null,function(t){
+      var li=el('li','team'); li.appendChild(el('i',t.health));
+      var d=el('div'); d.appendChild(el('strong',null,t.label)); var n=el('p',null,t.note); n.title=t.note||''; d.appendChild(n); li.appendChild(d); return li;
+    });
+    $('calm').hidden=!!(dec.length||agenda.length||follow.length);
+
+    // Mail
+    $('mail-n').textContent=unread.length||'';
+    $('mail-at').textContent=m.at?('Son bakış '+m.at+' · '+(m.items||[]).length+' mail'):'Henüz bakılmadı';
+    list('mail',m.items,'Gösterilecek mail yok.',function(x){
+      var li=el('li',x.unread?'unread':''); li.appendChild(el('span','dot'));
+      var mid=el('div'); mid.appendChild(el('b',null,x.from)); mid.appendChild(el('p',null,x.subject)); li.appendChild(mid);
+      li.appendChild(el('time',null,x.when)); return li;
+    });
+
+    // Gün
+    $('s-total').textContent=dur(p.active||0);
+    $('s-streak').textContent=(p.streak||0)+' dk';
+    $('s-app').textContent=p.app||'—'; $('s-app').title=p.app||'';
+    $('s-spoke').textContent=(p.spoke||0)+' / '+(p.spoke_max||4);
+    var bars=$('bars'); bars.textContent='';
+    var top=Math.max.apply(null,(p.apps||[]).map(function(a){return a[1];}).concat([1]));
+    (p.apps||[]).slice(0,6).forEach(function(a){
+      var row=el('div','bar'); row.appendChild(el('span',null,a[0]));
+      var track=el('u'), i=el('i'); track.appendChild(i); row.appendChild(track);
+      row.appendChild(el('em',null,dur(a[1]))); bars.appendChild(row);
+      requestAnimationFrame(function(){ i.style.width=Math.max(3,Math.round(a[1]/top*100))+'%'; });
+    });
+    if(!(p.apps||[]).length) bars.appendChild(el('div','none','Bugün henüz kayıt yok.'));
+    list('tasks',s.tasks,'Üzerimde bekleyen iş yok.',function(x){ return el('li',null,x); });
+    list('calls',s.calls,'Henüz hareket yok.',function(c){
+      var li=timed(c); if(c[2]) li.appendChild(el('span','tag','onay istedi')); return li;
+    });
+    var br=s.brains||{claude:0,local:0};
+    $('foot').textContent='Bugün Claude '+br.claude+', yerel beyin '+br.local+' mesaj · güncellendi '+s.updated;
+  };
+
+  // ---- voice toggle ----
+  var voiceBtn=$('voice'), voiceOn=true;
+  window.jarvisVoice=function(on){ voiceOn=!!on; voiceBtn.setAttribute('aria-pressed',voiceOn?'true':'false'); voiceBtn.title=voiceOn?'Sesli cevap açık':'Sesli cevap kapalı'; };
+  voiceBtn.addEventListener('click',function(){ post({type:'voice',on:!voiceOn}); if(!bridge) window.jarvisVoice(!voiceOn); });
+
+  // ---- approvals (a tool is waiting for the user's OK) ----
+  window.jarvisApprovals=function(items){
+    var box=$('approvals'); box.textContent='';
+    (items||[]).forEach(function(a){
+      var c=el('div','appr'); c.appendChild(el('span','ic','!'));
+      var mid=el('div'); mid.appendChild(el('b',null,'Onayınız gerekiyor')); mid.appendChild(el('p',null,a.text||'JARVIS bir işlem yapmak istiyor.')); c.appendChild(mid);
+      var row=el('div','act'), y=el('button','yes','Onayla'), n=el('button','no','Reddet');
+      y.addEventListener('click',function(){ c.remove(); post({type:'approve',id:a.id,allow:true}); });
+      n.addEventListener('click',function(){ c.remove(); post({type:'approve',id:a.id,allow:false}); });
+      row.appendChild(y); row.appendChild(n); c.appendChild(row); box.appendChild(c);
+    });
+  };
+
+  function tick(){ $('clk').textContent=hhmm(new Date()); }
+  tick(); setInterval(tick,5000);
+  paint(false);
+  post({type:'ready'});
+  window.jarvisSync();
+  setInterval(function(){ post({type:'state'}); },30000);
+  setTimeout(function(){ input.focus(); },300);
+})();
+</script>
+</body>
+</html>

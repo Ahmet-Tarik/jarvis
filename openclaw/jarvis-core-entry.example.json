@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "hooks": {
+    "allowConversationAccess": false
+  },
+  "config": {
+    "mail": {
+      "host": "imap.example.invalid",
+      "port": 993,
+      "user": "mailbox@example.invalid",
+      "password": {
+        "source": "env",
+        "provider": "default",
+        "id": "JARVIS_IMAP_PASSWORD"
+      }
+    }
+  }
+}
