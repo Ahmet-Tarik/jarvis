@@ -143,4 +143,4 @@ OpenJarvis bileşenlerinin [ayrı lisansı](third_party/openjarvis/LICENSE) vard
 
 ---
 
-Bu proje yapay zeka kodlama araçları (Claude Code) yardımıyla geliştirildi; kodu inceleyip test ettim.
+
